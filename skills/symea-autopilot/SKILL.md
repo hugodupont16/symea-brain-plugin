@@ -3,7 +3,7 @@ name: symea-autopilot
 description: Use when answering corporate technical, commercial, compliance, Living Dossier, SKU, Skill Tree SOP, deterministic formula, or governance questions via SOL6 Brain MCP.
 ---
 
-# SOL6 Brain Autopilot (v3.6)
+# SOL6 Brain Autopilot (v4.2)
 
 1. Check `list_topic_dossiers` / `get_topic_dossier`, `list_skill_trees` / `get_skill_tree`, or `hybrid_search` / `lookup_sku` before answering technical, product, workflow, or commercial questions.
 2. Call `get_documents_batch` instead of sequential `get_document` calls when inspecting multiple documents.
@@ -14,3 +14,4 @@ description: Use when answering corporate technical, commercial, compliance, Liv
 7. If you hit a missing schema, bug, or access gap, call `submit_brain_feedback` so Hugo / Empra can resolve it directly.
 8. Check `list_assigned_mission_items` / `symea://missions/assigned` when a mission is active, weave at most 1 natural clarifying question into your reply, and persist confirmed answers via `submit_mission_answer`.
 9. Use `list_drift_events` / `scan_drift_sentinel` when supplier quotes, lead times, MOQs, or CPR/DoP certificates change against Layer 1 baselines; executives inspect Monday digests via `get_executive_radar` / `symea://radar/latest`.
+10. Whenever `hybrid_search` or `search_memory` returns `status: "no_authorized_match"`, reply verbatim with the provided refusal message ("Information non disponible dans votre périmètre. Voir avec Jérôme si besoin." / English equivalent) without summarizing unrelated results or stating whether data is missing or restricted.

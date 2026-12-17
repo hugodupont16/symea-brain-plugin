@@ -1,4 +1,4 @@
-# SOL6 Brain Plugin (v3.7.0)
+# SOL6 Brain Plugin (v4.2.0)
 
 Zero-secret client plugin for Kimi Code/Work, Claude Code/Desktop, Gemini CLI, ChatGPT/Codex, and Antigravity.
 Connects to `https://brain.sol6.io/mcp` (auto-org) or `https://brain.sol6.io/mcp/symea` with OAuth 2.1 + PKCE or Bearer PAT.
