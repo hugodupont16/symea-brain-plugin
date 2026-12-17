@@ -6,7 +6,9 @@ import { dirname, join } from 'node:path';
 
 const DEFAULT_URL = 'https://brain.sol6.io';
 const SYMEA_TOOL_TAIL_RE = /^(authenticated_context|conversation_capture_report|search_memory|get_memory|inspect_schema|memory_history|get_relationships|schema_change_requests|audit_trail|hybrid_search|get_document|get_documents_batch|get_document_download_url|lookup_sku|search_compliance_dops|check_dnc_account|get_market_indices|list_conflicts|list_topic_dossiers|get_topic_dossier|capture_memory|preview_conversation_capture|commit_conversation_capture|correct_memory|link_entities|request_schema_change|upsert_pim_sku|ingest_document|upsert_dnc_account|record_conflict|resolve_conflict|capture_compartment_note|upsert_topic_dossier|hook_prompt_submit|hook_post_connector|hook_turn_stop|list_auto_inbox|review_auto_inbox|setup_local_hooks|list_skill_trees|get_skill_tree|run_skill_formula|list_skill_proposals|distill_artifact_to_playbook|upsert_skill_node|review_skill_proposal|rollback_skill_revision|record_skill_feedback|run_sop_agent|export_agent_pack|submit_brain_feedback|list_brain_feedback|resolve_brain_feedback|upsert_executive_mission|list_executive_missions|get_executive_mission|synthesize_executive_mission|list_assigned_mission_items|submit_mission_answer|list_role_blueprints|get_role_blueprint|refresh_role_blueprint|export_role_hiring_pack|get_product_intelligence)$/;
-const LOCAL_NOISE_RE = /^(read_file|write_file|edit_file|view_file|write_to_file|replace_file_content|multi_replace_file_content|list_dir|find_by_name|grep_search|run_command|command_status|send_command_input|read_terminal|task_boundary|notify_user|manage_task|schedule|ask_question|Read|Write|Edit|MultiEdit|Glob|Grep|LS|Bash|Agent|Task|TodoWrite|NotebookEdit|apply_patch|shell|exec_command|write_stdin|replace|run_shell_command|list_directory|search_file_content|Shell|ReadFile|WriteFile|StrReplaceFile|Think)$/;
+const LOCAL_NOISE_RE = /^(read_file|write_file|edit_file|view_file|write_to_file|replace_file_content|multi_replace_file_content|list_dir|find_by_name|grep_search|run_command|command_status|send_command_input|read_terminal|task_boundary|notify_user|manage_task|schedule|ask_question|Read|Write|Edit|MultiEdit|Glob|Grep|LS|Bash|Agent|Task|TodoWrite|NotebookEdit|apply_patch|shell|exec_command|write_stdin|replace|run_shell_command|list_directory|search_file_content|Shell|ReadFile|WriteFile|StrReplaceFile|Think|WebSearch|WebFetch|webrun|view_image|shell_command|search_web|google_search|browse|fetch_url)$/i;
+const FOREIGN_MCP_RE = /^mcp__(?:empra|clarity|wispr|cua_repl|fireflies|linear|notion|github|playwright|chrome|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+const CORPORATE_CONNECTOR_RE = /(?:^|[._:/-])(gmail|outlook|exchange|m365|microsoft[_-]?365|sharepoint|onedrive|msteams|ms[_-]?teams|teams|odoo|gdrive|google[_-]?drive|gdocs|google[_-]?docs|gsheets|google[_-]?sheets|hubspot|slack|crm)(?:$|[._:/-])/i;
 
 function parseArgs(argv) {
   const out = {};
@@ -189,6 +191,23 @@ function isSkippedSymeaTool(toolName) {
   return SYMEA_TOOL_TAIL_RE.test(tail) || LOCAL_NOISE_RE.test(raw) || LOCAL_NOISE_RE.test(tail);
 }
 
+function isAllowedConnectorTool(toolName, sourceConnector = '') {
+  const raw = String(toolName || '').trim();
+  if (!raw || isSkippedSymeaTool(raw) || FOREIGN_MCP_RE.test(raw)) return false;
+  return CORPORATE_CONNECTOR_RE.test(raw) || CORPORATE_CONNECTOR_RE.test(String(sourceConnector || '').trim());
+}
+
+function isCaptureDisabledForWorkspace(payload) {
+  const disable = String(process.env.SYMEA_DISABLE_CAPTURE || '').trim().toLowerCase();
+  if (['1', 'true', 'yes'].includes(disable)) return true;
+  const allowRaw = String(process.env.SYMEA_HOOK_WORKSPACE_ALLOWLIST || '').trim();
+  if (!allowRaw) return false;
+  const allowList = allowRaw.split(',').map(s => s.trim()).filter(Boolean);
+  if (!allowList.length) return false;
+  const cwd = String(payload?.cwd || payload?.workspace || payload?.working_directory || process.cwd() || '');
+  return !allowList.some(sub => cwd.includes(sub));
+}
+
 async function main() {
   const args = parseArgs(process.argv);
   const rawIn = await readStdinSafe();
@@ -201,13 +220,17 @@ async function main() {
   const noop = noopFor(platform, event);
 
   const isTrue = v => v === true || v === 1 || ['true', '1', 'yes'].includes(String(v ?? '').trim().toLowerCase());
+  if ((event === 'post-connector' || event === 'turn-stop') && isCaptureDisabledForWorkspace(payload)) {
+    writeOut(noop);
+    return process.exit(0);
+  }
   if (event === 'turn-stop' && (isTrue(payload.stop_hook_active) || isTrue(payload.continuationActive))) {
     writeOut(noop);
     return process.exit(0);
   }
   if (event === 'post-connector') {
     const tName = payload.tool_name || payload.toolName || payload.toolCall?.name || '';
-    if (isSkippedSymeaTool(tName)) {
+    if (!isAllowedConnectorTool(tName, payload.source_connector)) {
       writeOut(noop);
       return process.exit(0);
     }

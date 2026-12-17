@@ -1,6 +1,6 @@
 {
   "name": "symea-brain",
-  "version": "4.2.0",
+  "version": "4.2.1",
   "description": "SOL6 Brain compartment-governed corporate brain, Living Dossiers, trilingual PIM, and lifecycle hooks autopilot.",
   "contextFileName": "GEMINI.md",
   "mcpServers": {
